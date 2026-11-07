@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 프로젝트 개요
+
+해외 AI 뉴스를 RSS로 수집하고, Claude API가 한국어로 번역·요약·카테고리 분류하여 카드 형태로 보여주는 개인용 웹 앱. 마음에 드는 뉴스는 노션에 저장한다. 요구사항의 원본은 `PRD.md`이며, 기능을 구현하기 전에 반드시 참고한다.
+
+**현재 상태**: `create-next-app` 초기 스캐폴드(`src/app/layout.tsx`, `page.tsx`)만 존재한다. Clerk, DB, RSS, Claude, 노션 연동은 아직 구현되지 않았으며 PRD §12의 순서(Clerk → Neon/Drizzle → 카테고리 CRUD → RSS → Claude → UI → 노션 → 에러 처리)로 진행한다.
+
+## 명령어
+
+```bash
+npm run dev     # 개발 서버 (http://localhost:3000)
+npm run build   # 프로덕션 빌드
+npm run start   # 프로덕션 서버 실행
+npm run lint    # ESLint (eslint 9, eslint-config-next)
+```
+
+테스트 러너는 아직 설정되어 있지 않다.
+
+## Next.js 주의사항
+
+`AGENTS.md`에 명시된 대로 이 프로젝트의 Next.js(16.4.5, React 19.3)는 기존 지식과 다른 breaking change가 있다. 코드를 작성하기 전에 `node_modules/next/dist/docs/`의 관련 가이드를 읽고 deprecation 안내를 따른다.
+
+설정(`next.config.ts`)의 특이점:
+- `cacheComponents: true`, `partialPrefetching: true` 활성화 — 캐싱/렌더링 모델이 기본 App Router와 다르므로 데이터 페칭·동적 API(`auth()` 등) 사용 시 관련 문서를 확인한다.
+- Tailwind v4를 Turbopack 로더(`@tailwindcss/turbopack`)로 `*.css`에 적용한다. 스타일은 `src/app/globals.css`(`@import "tailwindcss"`, `@theme inline`)에서 관리한다.
+- 경로 별칭: `@/*` → `./src/*`
+
+## 아키텍처 (PRD 기준 목표 설계)
+
+- **스택**: Next.js App Router + TypeScript, Clerk(인증), Neon Postgres + Drizzle ORM, Claude API(번역·요약·분류), 노션 MCP 서버(저장), RSS 파서 라이브러리.
+- **서버 전용 처리**: RSS 수집, Claude 호출, 노션 저장은 모두 서버(Route Handler / Server Action)에서 수행한다. API 키·토큰은 서버 환경변수로만 두고 클라이언트에 노출하지 않는다.
+- **인증**: 모든 페이지와 API는 Clerk 인증 사용자만 접근 가능. 모든 데이터는 `userId`로 분리되며 쿼리에 항상 `userId` 조건을 건다.
+- **데이터 모델**
+  - `categories`: id, userId, name, createdAt — unique(userId, name)
+  - `articles`: id, userId, urlHash, url, source, titleOriginal, titleKo, summaryKo, categoryId, publishedAt, notionPageId, savedAt — unique(userId, urlHash)
+- **뉴스 가져오기 파이프라인** (버튼 클릭 시에만 실행, 자동 수집 없음)
+  1. 고정 소스 2곳(TechCrunch AI, The Verge AI) RSS를 읽어 최신순 정렬
+  2. 원문 URL 정규화 해시(또는 RSS guid)로 기존 저장분 제외
+  3. 이번 실행에서 새로 저장하는 건수는 최대 10건
+  4. 여러 기사를 **한 번의 Claude 호출**로 처리하고 구조화된 JSON으로 응답받아 제목 번역·본문 요약·카테고리 분류
+  5. 사용자 카테고리 중 하나로 분류하되 맞는 것이 없으면 '기타'
+- **카테고리**: 기본값(모델/연구, 제품/서비스, 투자/비즈니스, 규제/윤리, 기타)은 첫 로그인 시 시딩. 사용자가 추가·수정·삭제 가능하며, 삭제 시 소속 뉴스는 '기타'로 이동한다. 카테고리 변경 시 기존 뉴스는 재분류하지 않는다.
+- **노션 저장**: 노션 MCP 서버를 서버에서 호출해 환경변수로 지정한 DB 1개에 행(제목, 요약, 카테고리, 원문 링크)을 추가한다. 이미 저장된 뉴스(`notionPageId` 존재)는 재저장하지 않는다.
+- **에러 처리**: RSS/Claude/노션 호출 실패 시 사용자에게 오류를 보여주되 앱은 계속 동작해야 한다. 가져오기 중에는 로딩 상태를 표시한다.
+
+## 환경변수
+
+`CLERK_*`, `DATABASE_URL`, `ANTHROPIC_API_KEY`, 노션 토큰, 노션 대상 DB ID (서버 전용).
+
+## 범위 제외 (구현하지 말 것)
+
+자동/예약 수집, 소스 추가·관리 UI, 사용자별 노션 OAuth, 의미 기반 중복 판단, 카테고리 변경 시 기존 뉴스 재분류.
+
+## 규칙
+
+- UI 문구와 사용자 대상 메시지는 한국어로 작성한다.
+- Claude API 모델 ID 등 API 사용법은 `claude-api` 스킬을 참고한다.
+- 구현 진행 상황이 바뀌면 이 문서의 "현재 상태"와 명령어 섹션을 함께 갱신한다.
