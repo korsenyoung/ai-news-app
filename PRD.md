@@ -74,7 +74,7 @@
 ## 8. 데이터 모델
 **categories**: id, userId, name, createdAt — unique(userId, name)
 
-**articles**: id, userId, urlHash, url, source, titleOriginal, titleKo, summaryKo, categoryId, publishedAt, notionPageId, savedAt — unique(userId, urlHash)
+**articles**: id, userId, urlHash, url, source, author, titleOriginal, titleKo, summaryKo, categoryId, publishedAt, notionPageId, savedAt — unique(userId, urlHash)
 
 ## 9. 환경변수
 `CLERK_*`, `DATABASE_URL`, `ANTHROPIC_API_KEY`, 노션 토큰, 노션 대상 DB ID

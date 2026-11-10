@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 해외 AI 뉴스를 RSS로 수집하고, Claude API가 한국어로 번역·요약·카테고리 분류하여 카드 형태로 보여주는 개인용 웹 앱. 마음에 드는 뉴스는 노션에 저장한다. 요구사항의 원본은 `PRD.md`이며, 기능을 구현하기 전에 반드시 참고한다.
 
-**현재 상태**: `create-next-app` 초기 스캐폴드(`src/app/layout.tsx`, `page.tsx`)만 존재한다. Clerk, DB, RSS, Claude, 노션 연동은 아직 구현되지 않았으며 PRD §12의 순서(Clerk → Neon/Drizzle → 카테고리 CRUD → RSS → Claude → UI → 노션 → 에러 처리)로 진행한다.
+**현재 상태**: Clerk 인증까지 구현되었다. `@clerk/nextjs`를 사용하며, `src/proxy.ts`(Next.js 16의 middleware 대체)에 `clerkMiddleware()`를 두고, `layout.tsx`에서 `ClerkProvider`를 `<Suspense>`로 감싸며(`cacheComponents` 대응), `page.tsx`는 `<Show>`로 비로그인 시 로그인/회원가입 모달 버튼(`mode="modal"`), 로그인 시 `UserButton`을 보여준다. 라우트 보호는 미들웨어가 아니라 각 페이지·Route Handler·Server Action에서 `auth()`/`auth.protect()`로 직접 처리한다. Drizzle 스키마(`src/db/schema.ts`: categories, articles)와 Neon 클라이언트(`src/db/index.ts`, neon-http — 트랜잭션 미지원이므로 필요 시 `db.batch` 사용), 초기 마이그레이션(`drizzle/`)까지 작성했고, Neon `ai-news` 프로젝트에 Neon MCP로 직접 적용했다(Drizzle 마이그레이션 이력 테이블에는 기록되지 않았으므로 `db:migrate` 대신 `db:push`를 사용). 샘플 데이터(`userId = 'user_sample_01'`)가 들어 있으며, `.env.local`에는 아직 `DATABASE_URL`이 없다. RSS, Claude, 노션 연동은 구현되지 않았으며 PRD §12의 순서(카테고리 CRUD → RSS → Claude → UI → 노션 → 에러 처리)로 이어서 진행한다.
 
 ## 명령어
 
@@ -15,6 +15,10 @@ npm run dev     # 개발 서버 (http://localhost:3000)
 npm run build   # 프로덕션 빌드
 npm run start   # 프로덕션 서버 실행
 npm run lint    # ESLint (eslint 9, eslint-config-next)
+npm run db:generate  # 스키마 → 마이그레이션 SQL 생성 (drizzle/)
+npm run db:migrate   # 마이그레이션 적용 (.env.local의 DATABASE_URL 필요)
+npm run db:push      # 스키마를 DB에 직접 반영
+npm run db:studio    # Drizzle Studio
 ```
 
 테스트 러너는 아직 설정되어 있지 않다.
@@ -35,7 +39,7 @@ npm run lint    # ESLint (eslint 9, eslint-config-next)
 - **인증**: 모든 페이지와 API는 Clerk 인증 사용자만 접근 가능. 모든 데이터는 `userId`로 분리되며 쿼리에 항상 `userId` 조건을 건다.
 - **데이터 모델**
   - `categories`: id, userId, name, createdAt — unique(userId, name)
-  - `articles`: id, userId, urlHash, url, source, titleOriginal, titleKo, summaryKo, categoryId, publishedAt, notionPageId, savedAt — unique(userId, urlHash)
+  - `articles`: id, userId, urlHash, url, source, author, titleOriginal, titleKo, summaryKo, categoryId, publishedAt, notionPageId, savedAt — unique(userId, urlHash)
 - **뉴스 가져오기 파이프라인** (버튼 클릭 시에만 실행, 자동 수집 없음)
   1. 고정 소스 2곳(TechCrunch AI, The Verge AI) RSS를 읽어 최신순 정렬
   2. 원문 URL 정규화 해시(또는 RSS guid)로 기존 저장분 제외
