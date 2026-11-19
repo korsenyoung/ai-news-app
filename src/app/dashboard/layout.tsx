@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
+import { ImportButton } from "./import-button";
 import { focusRing } from "./ui";
 
 // 헤더를 레이아웃에 두면 error.tsx가 표시될 때도 헤더가 유지된다.
@@ -16,7 +17,10 @@ export default function DashboardLayout({
           >
             AI 뉴스 수집기
           </Link>
-          <UserButton />
+          <div className="flex items-center gap-3">
+            <ImportButton />
+            <UserButton />
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
