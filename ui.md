@@ -1,8 +1,8 @@
-# ui.md — AI 뉴스 수집기 UI 가이드
+# ui.md — AI NEWS UI 가이드
 
-앱 이름은 **AI 뉴스 수집기**. 메인 화면은 뉴스를 카드 형태로 보여주는 대시보드다. 스타일은 Tailwind CSS(v4) 유틸리티 클래스로 작성하며, 전체적으로 **깔끔하고 편안한** 인상을 목표로 한다. 기능 요구사항은 `PRD.md`를 따른다.
+앱 이름은 **AI NEWS**(모노스페이스 볼드: `font-mono font-bold`). 메인 화면은 뉴스를 카드 형태로 보여주는 대시보드다. 스타일은 Tailwind CSS(v4) 유틸리티 클래스로 작성하며, 전체적으로 **깔끔하고 편안한** 인상을 목표로 한다. 기능 요구사항은 `PRD.md`를 따른다.
 
-> `layout.tsx`의 metadata title이 "AI 뉴스 콜렉터"라면 "AI 뉴스 수집기"로 통일한다.
+> 앱 이름 표기는 모든 화면과 metadata title에서 "AI NEWS"로 통일한다.
 
 ## 1. 디자인 원칙
 
@@ -33,7 +33,7 @@
 
 ```
 ┌────────────────────────────────────────────────────────────┐
-│ 헤더: AI 뉴스 수집기                [뉴스 가져오기] [UserButton] │
+│ 헤더: AI NEWS                [뉴스 가져오기] [UserButton] │
 ├────────────────────────────────────────────────────────────┤
 │ 카테고리: [전체] [모델/연구] [제품/서비스] … [기타] [+ 카테고리 추가] │
 ├────────────────────────────────────────────────────────────┤
@@ -53,7 +53,7 @@
 
 - `sticky top-0 z-10 border-b bg-white/80 backdrop-blur dark:bg-slate-900/80`.
 - 좌측 앱 이름 `text-lg font-bold tracking-tight`, 우측 **뉴스 가져오기** 버튼 + Clerk `UserButton`.
-- 버튼: `rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60`.
+- 버튼: `rounded-lg bg-pink-200 px-4 py-2 text-sm font-medium text-pink-900 shadow-sm hover:bg-pink-300 disabled:opacity-60` (파스텔 핑크).
   - 진행 중: `disabled`, 스피너(`animate-spin`) + "가져오는 중…", 카드 영역은 스켈레톤.
   - 완료: 배너로 "N건을 새로 가져왔어요" (없으면 "새로운 뉴스가 없어요").
 
@@ -62,7 +62,7 @@
 - 칩을 가로로 나열, 넘치면 가로 스크롤: `flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]`.
 - 첫 칩은 항상 **전체**, 이어서 사용자 카테고리(기본: 모델/연구, 제품/서비스, 투자/비즈니스, 규제/윤리, 기타).
 - 기본 칩: `rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300`.
-- 선택된 칩: `border-indigo-600 bg-indigo-600 text-white` + `aria-pressed="true"`.
+- 선택된 칩: `border-sky-300 bg-sky-100 text-sky-800`(파스텔 블루) + `aria-pressed="true"`.
 - **카테고리 추가 버튼**: 칩 목록의 **맨 끝**.
   - `rounded-full border border-dashed border-slate-300 px-3.5 py-1.5 text-sm text-slate-500 hover:border-indigo-500 hover:text-indigo-600`, 문구 "+ 카테고리 추가".
   - 클릭하면 그 자리에서 인라인 입력창으로 전환(자동 포커스). Enter로 추가, Esc/바깥 클릭으로 취소.

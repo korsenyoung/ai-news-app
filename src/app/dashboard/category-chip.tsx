@@ -67,8 +67,8 @@ export function CategoryChip({
       aria-current={active ? "page" : undefined}
       className={`inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm transition-colors sm:h-9 sm:px-3.5 ${focusRing} ${
         active
-          ? "border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500"
-          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          ? "border-sky-300 bg-sky-100 font-bold text-sky-900 dark:border-sky-700 dark:bg-sky-900/50 dark:text-sky-200"
+          : "border-slate-200 bg-white font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
       }`}
     >
       {label}

@@ -1,7 +1,7 @@
 import "server-only";
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./index";
-import { articles, categories } from "./schema";
+import { articles, categories, type NewArticle } from "./schema";
 
 /** 사용자의 카테고리와 카테고리별 뉴스 개수 (생성순) */
 export async function getCategoriesWithCount(userId: string) {
@@ -21,8 +21,143 @@ export async function getCategoriesWithCount(userId: string) {
     .orderBy(categories.id);
 }
 
-/** 사용자의 뉴스를 발행일 최신순으로 조회 (선택적으로 카테고리 필터) */
-export async function getArticles(userId: string, categoryId?: number) {
+export const DEFAULT_CATEGORIES = [
+  "모델/연구",
+  "제품/서비스",
+  "투자/비즈니스",
+  "규제/윤리",
+  "기타",
+] as const;
+export const FALLBACK_CATEGORY = "기타";
+
+/** 첫 로그인 시 기본 카테고리 생성 (unique(userId,name)으로 멱등) */
+export async function seedDefaultCategories(userId: string) {
+  await db
+    .insert(categories)
+    .values(DEFAULT_CATEGORIES.map((name) => ({ userId, name })))
+    .onConflictDoNothing();
+}
+
+function isUniqueViolation(e: unknown) {
+  const err = e as { code?: string; cause?: { code?: string } };
+  return err?.code === "23505" || err?.cause?.code === "23505";
+}
+
+export type MutationResult = { ok: true } | { ok: false; error: string };
+
+export async function createCategory(
+  userId: string,
+  name: string,
+): Promise<MutationResult> {
+  try {
+    await db.insert(categories).values({ userId, name });
+    return { ok: true };
+  } catch (e) {
+    if (isUniqueViolation(e)) return { ok: false, error: "이미 있는 카테고리예요" };
+    throw e;
+  }
+}
+
+export async function renameCategory(
+  userId: string,
+  id: number,
+  name: string,
+): Promise<MutationResult> {
+  const [target] = await db
+    .select({ name: categories.name })
+    .from(categories)
+    .where(and(eq(categories.id, id), eq(categories.userId, userId)));
+  if (!target) return { ok: false, error: "카테고리를 찾을 수 없어요" };
+  if (target.name === FALLBACK_CATEGORY)
+    return { ok: false, error: "'기타'는 수정할 수 없어요" };
+  try {
+    await db
+      .update(categories)
+      .set({ name })
+      .where(and(eq(categories.id, id), eq(categories.userId, userId)));
+    return { ok: true };
+  } catch (e) {
+    if (isUniqueViolation(e)) return { ok: false, error: "이미 있는 카테고리예요" };
+    throw e;
+  }
+}
+
+/** 카테고리 삭제: 소속 뉴스는 '기타'로 옮긴 뒤 삭제 (neon-http는 트랜잭션 미지원 → batch) */
+export async function deleteCategory(
+  userId: string,
+  id: number,
+): Promise<MutationResult> {
+  const rows = await db
+    .select({ id: categories.id, name: categories.name })
+    .from(categories)
+    .where(eq(categories.userId, userId));
+  const target = rows.find((c) => c.id === id);
+  const fallback = rows.find((c) => c.name === FALLBACK_CATEGORY);
+  if (!target) return { ok: false, error: "카테고리를 찾을 수 없어요" };
+  if (target.name === FALLBACK_CATEGORY)
+    return { ok: false, error: "'기타'는 삭제할 수 없어요" };
+  if (!fallback) return { ok: false, error: "'기타' 카테고리가 없어요" };
+
+  await db.batch([
+    db
+      .update(articles)
+      .set({ categoryId: fallback.id })
+      .where(and(eq(articles.userId, userId), eq(articles.categoryId, id))),
+    db
+      .delete(categories)
+      .where(and(eq(categories.id, id), eq(categories.userId, userId))),
+  ]);
+  return { ok: true };
+}
+
+/** 후보 urlHash 중 이미 저장된 것 */
+export async function getExistingUrlHashes(userId: string, hashes: string[]) {
+  if (hashes.length === 0) return new Set<string>();
+  const rows = await db
+    .select({ urlHash: articles.urlHash })
+    .from(articles)
+    .where(and(eq(articles.userId, userId), inArray(articles.urlHash, hashes)));
+  return new Set(rows.map((r) => r.urlHash));
+}
+
+/** 사용자의 '기타' 카테고리 id (없으면 기본 카테고리를 시딩) */
+export async function getFallbackCategoryId(userId: string) {
+  const find = async () => {
+    const [row] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(
+        and(eq(categories.userId, userId), eq(categories.name, FALLBACK_CATEGORY)),
+      );
+    return row?.id;
+  };
+  const existing = await find();
+  if (existing) return existing;
+  await seedDefaultCategories(userId);
+  return find();
+}
+
+export type NewArticleInput = Omit<NewArticle, "id" | "userId" | "savedAt">;
+
+/** 뉴스 저장. (userId, urlHash) 충돌은 건너뛰고 실제 저장된 건수를 반환 */
+export async function insertArticles(userId: string, rows: NewArticleInput[]) {
+  if (rows.length === 0) return 0;
+  const inserted = await db
+    .insert(articles)
+    .values(rows.map((r) => ({ ...r, userId })))
+    .onConflictDoNothing({ target: [articles.userId, articles.urlHash] })
+    .returning({ id: articles.id });
+  return inserted.length;
+}
+
+export const PAGE_SIZE = 9;
+
+/** 사용자의 뉴스를 발행일 최신순으로 조회 (선택적으로 카테고리 필터, 1부터 시작하는 페이지) */
+export async function getArticles(
+  userId: string,
+  categoryId?: number,
+  page = 1,
+) {
   return db
     .select({
       id: articles.id,
@@ -44,5 +179,6 @@ export async function getArticles(userId: string, categoryId?: number) {
       ),
     )
     .orderBy(sql`${articles.publishedAt} desc nulls last`, desc(articles.savedAt))
-    .limit(100);
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE);
 }

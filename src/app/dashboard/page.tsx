@@ -2,13 +2,22 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
-import { getArticles, getCategoriesWithCount } from "@/db/queries";
+import {
+  FALLBACK_CATEGORY,
+  PAGE_SIZE,
+  getArticles,
+  getCategoriesWithCount,
+  seedDefaultCategories,
+} from "@/db/queries";
 import { ArticleCard } from "./article-card";
+import { AddCategory } from "./category-add";
 import { CategoryChip } from "./category-chip";
+import { CategoryMenu } from "./category-menu";
 import { EmptyAll, EmptyCategory } from "./empty-state";
+import { Pagination } from "./pagination";
 import { DashboardSkeleton } from "./skeleton";
 
-export const metadata: Metadata = { title: "대시보드 · AI 뉴스 수집기" };
+export const metadata: Metadata = { title: "대시보드 · AI NEWS" };
 
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
@@ -27,54 +36,85 @@ async function DashboardContent({
   const { userId } = await auth();
   if (!userId) redirect("/");
 
-  const { category } = await searchParams;
+  const { category, page } = await searchParams;
   const requestedId = Number(Array.isArray(category) ? category[0] : category);
   const hasRequestedId = Number.isInteger(requestedId) && requestedId > 0;
+  const rawPage = Number(Array.isArray(page) ? page[0] : page);
+  const requestedPage = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
   // 두 쿼리는 서로 의존하지 않으므로 병렬로 조회한다.
-  const [categoryList, filtered] = await Promise.all([
+  const [initialCategories, firstTry] = await Promise.all([
     getCategoriesWithCount(userId),
-    getArticles(userId, hasRequestedId ? requestedId : undefined),
+    getArticles(userId, hasRequestedId ? requestedId : undefined, requestedPage),
   ]);
 
+  // 첫 로그인: 기본 카테고리를 시딩한다 (멱등).
+  let categoryList = initialCategories;
+  if (categoryList.length === 0) {
+    await seedDefaultCategories(userId);
+    categoryList = await getCategoriesWithCount(userId);
+  }
+
   const selected = categoryList.find((c) => c.id === requestedId);
-  // 존재하지 않는 카테고리 id는 "전체"로 취급한다.
-  const articleList =
-    hasRequestedId && !selected ? await getArticles(userId) : filtered;
   const total = categoryList.reduce((sum, c) => sum + c.count, 0);
+
+  // 존재하지 않는 카테고리 id는 "전체"로, 범위를 벗어난 페이지는 마지막 페이지로 취급한다.
+  const itemCount = selected ? selected.count : total;
+  const totalPages = Math.max(1, Math.ceil(itemCount / PAGE_SIZE));
+  const currentPage = Math.min(requestedPage, totalPages);
+  const needsRefetch =
+    (hasRequestedId && !selected) || currentPage !== requestedPage;
+  const articleList = needsRefetch
+    ? await getArticles(userId, selected?.id, currentPage)
+    : firstTry;
+
+  const pageHref = (p: number) => {
+    const params = new URLSearchParams();
+    if (selected) params.set("category", String(selected.id));
+    if (p > 1) params.set("page", String(p));
+    const qs = params.toString();
+    return qs ? `/dashboard?${qs}` : "/dashboard";
+  };
 
   return (
     <>
-      {categoryList.length > 0 && (
-        <div className="relative mb-6">
-          <nav
-            role="group"
-            aria-label="카테고리"
-            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]"
-          >
-            <CategoryChip
-              href="/dashboard"
-              active={!selected}
-              label="전체"
-              count={total}
-            />
-            {categoryList.map((c) => (
+      <div className="relative mb-6">
+        <nav
+          role="group"
+          aria-label="카테고리"
+          className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]"
+        >
+          <CategoryChip
+            href="/dashboard"
+            active={!selected}
+            label="전체"
+            count={total}
+          />
+          {categoryList.map((c) => (
+            <div key={c.id} className="flex shrink-0 items-center">
               <CategoryChip
-                key={c.id}
                 href={`/dashboard?category=${c.id}`}
                 active={selected?.id === c.id}
                 label={c.name}
                 count={c.count}
               />
-            ))}
-          </nav>
-          {/* 모바일에서 오른쪽에 칩이 더 있다는 힌트 */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-slate-50 to-transparent md:hidden dark:from-slate-950"
-          />
-        </div>
-      )}
+              {c.name !== FALLBACK_CATEGORY && (
+                <CategoryMenu
+                  id={c.id}
+                  name={c.name}
+                  active={selected?.id === c.id}
+                />
+              )}
+            </div>
+          ))}
+          <AddCategory />
+        </nav>
+        {/* 모바일에서 오른쪽에 칩이 더 있다는 힌트 */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-slate-50 to-transparent md:hidden dark:from-slate-950"
+        />
+      </div>
 
       {articleList.length === 0 ? (
         selected ? (
@@ -83,13 +123,20 @@ async function DashboardContent({
           <EmptyAll />
         )
       ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-          {articleList.map((a) => (
-            <li key={a.id}>
-              <ArticleCard article={a} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+            {articleList.map((a) => (
+              <li key={a.id}>
+                <ArticleCard article={a} />
+              </li>
+            ))}
+          </ul>
+          <Pagination
+            current={currentPage}
+            total={totalPages}
+            hrefFor={pageHref}
+          />
+        </>
       )}
     </>
   );
