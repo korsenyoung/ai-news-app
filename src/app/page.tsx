@@ -1,8 +1,21 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
+
+// 이미 로그인된 사용자가 홈에 오면 대시보드로 보낸다.
+async function RedirectIfSignedIn() {
+  const { userId } = await auth();
+  if (userId) redirect("/dashboard");
+  return null;
+}
 
 export default function Home() {
   return (
     <>
+      <Suspense>
+        <RedirectIfSignedIn />
+      </Suspense>
       <Show when="signed-out">
         <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-zinc-50 px-6 text-center dark:bg-black">
           <h1 className="text-3xl font-semibold tracking-tight text-black dark:text-zinc-50">
@@ -13,12 +26,12 @@ export default function Home() {
             주세요.
           </p>
           <div className="flex gap-3">
-            <SignInButton mode="modal">
+            <SignInButton mode="modal" forceRedirectUrl="/dashboard">
               <button className="h-11 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-colors hover:opacity-85">
                 로그인
               </button>
             </SignInButton>
-            <SignUpButton mode="modal">
+            <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
               <button className="h-11 rounded-full border border-black/10 px-6 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
                 회원가입
               </button>
