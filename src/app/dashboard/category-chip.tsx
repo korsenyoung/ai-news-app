@@ -1,0 +1,78 @@
+"use client";
+
+import Link, { useLinkStatus } from "next/link";
+import { useEffect, useRef } from "react";
+import { focusRing } from "./ui";
+
+function Spinner() {
+  return (
+    <svg
+      className="size-3.5 animate-spin"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        stroke="currentColor"
+        strokeWidth="3"
+        opacity="0.3"
+      />
+      <path
+        d="M21 12a9 9 0 0 0-9-9"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+// 개수 자리에 스피너를 대신 넣어 레이아웃이 흔들리지 않게 한다.
+function Count({ count }: { count: number }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span className="ml-1.5 inline-flex min-w-3.5 items-center justify-center text-xs opacity-70">
+      {pending ? <Spinner /> : count}
+    </span>
+  );
+}
+
+export function CategoryChip({
+  href,
+  active,
+  label,
+  count,
+}: {
+  href: string;
+  active: boolean;
+  label: string;
+  count: number;
+}) {
+  const ref = useRef<HTMLAnchorElement>(null);
+
+  // 가로 스크롤 중 선택된 칩이 화면 밖에 있으면 보이는 위치로 맞춘다.
+  useEffect(() => {
+    if (active) {
+      ref.current?.scrollIntoView({ inline: "center", block: "nearest" });
+    }
+  }, [active]);
+
+  return (
+    <Link
+      ref={ref}
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm transition-colors sm:h-9 sm:px-3.5 ${focusRing} ${
+        active
+          ? "border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500"
+          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+      }`}
+    >
+      {label}
+      <Count count={count} />
+    </Link>
+  );
+}
