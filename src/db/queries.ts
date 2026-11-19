@@ -150,8 +150,14 @@ export async function insertArticles(userId: string, rows: NewArticleInput[]) {
   return inserted.length;
 }
 
-/** 사용자의 뉴스를 발행일 최신순으로 조회 (선택적으로 카테고리 필터) */
-export async function getArticles(userId: string, categoryId?: number) {
+export const PAGE_SIZE = 9;
+
+/** 사용자의 뉴스를 발행일 최신순으로 조회 (선택적으로 카테고리 필터, 1부터 시작하는 페이지) */
+export async function getArticles(
+  userId: string,
+  categoryId?: number,
+  page = 1,
+) {
   return db
     .select({
       id: articles.id,
@@ -173,5 +179,6 @@ export async function getArticles(userId: string, categoryId?: number) {
       ),
     )
     .orderBy(sql`${articles.publishedAt} desc nulls last`, desc(articles.savedAt))
-    .limit(100);
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE);
 }
