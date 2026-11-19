@@ -85,7 +85,11 @@ export function CategoryMenu({
         }}
         className={`inline-flex size-10 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 sm:size-9 dark:text-slate-400 dark:hover:bg-slate-800 ${focusRing}`}
       >
-        ⋯
+        <svg className="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+          <circle cx="12" cy="5" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="12" cy="19" r="2" />
+        </svg>
       </button>
 
       {mode !== "closed" && (

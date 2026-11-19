@@ -47,7 +47,7 @@ export function ImportButton() {
         onClick={run}
         disabled={pending}
         aria-busy={pending}
-        className={`inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60 ${focusRing}`}
+        className={`inline-flex h-9 items-center gap-2 rounded-lg bg-pink-200 px-4 text-sm font-medium text-pink-900 shadow-sm hover:bg-pink-300 disabled:opacity-60 dark:bg-pink-900/50 dark:text-pink-100 dark:hover:bg-pink-900/70 ${focusRing}`}
       >
         {pending && (
           <svg className="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden>

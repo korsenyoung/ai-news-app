@@ -13,9 +13,9 @@ export default function DashboardLayout({
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link
             href="/dashboard"
-            className={`rounded text-lg font-bold tracking-tight ${focusRing}`}
+            className={`rounded font-script text-3xl font-bold leading-none [-webkit-text-stroke:0.6px_currentColor] ${focusRing}`}
           >
-            AI 뉴스 수집기
+            AI NEWS
           </Link>
           <div className="flex items-center gap-3">
             <ImportButton />
