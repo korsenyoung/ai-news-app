@@ -4,23 +4,33 @@ import { refresh } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
 import {
   createCategory,
+  deleteArticle,
   deleteCategory,
+  getCategoriesWithCount,
   getExistingUrlHashes,
   getFallbackCategoryId,
   insertArticles,
+  PAGE_SIZE,
   renameCategory,
   type MutationResult,
 } from "@/db/queries";
+import { analyzeArticles, type ArticleAnalysis } from "@/lib/ai/gemini";
 import { fetchAllFeeds } from "@/lib/rss/fetch-feeds";
 
 const MAX_NAME = 30;
 const IMPORT_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** 한 번 클릭에 가져오는 건수. 페이지 크기와 같아 한 번의 가져오기가 한 페이지가 된다. */
+const IMPORT_BATCH_SIZE = PAGE_SIZE;
 
 export type ImportResult =
-  | { ok: true; added: number; failedSources: string[] }
+  | { ok: true; added: number; failedSources: string[]; aiNote?: string }
   | { ok: false; error: string };
 
-/** 지난 24시간의 RSS 기사 중 URL이 중복되지 않는 새 기사를 모두 저장한다. (번역·분류는 Claude 단계에서 채운다) */
+const RATE_LIMITED_NOTE =
+  "AI 요청 한도(무료 티어)를 넘어 일부 뉴스는 번역·요약 없이 저장했어요. 잠시 후 다시 시도해 주세요";
+const AI_FAILED_NOTE = "일부 뉴스는 번역·요약에 실패해 원문 그대로 저장했어요";
+
+/** 지난 24시간의 RSS 기사 중 URL이 중복되지 않는 새 기사를 모두 저장한다. (번역·분류는 Gemini 단계에서 채운다) */
 export async function importNews(): Promise<ImportResult> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "로그인이 필요해요" };
@@ -51,31 +61,58 @@ export async function importNews(): Promise<ImportResult> {
       userId,
       recent.map((i) => i.urlHash),
     );
-    const fresh = recent.filter((i) => !existing.has(i.urlHash));
+    // 한 번에 최신 기사부터 IMPORT_BATCH_SIZE건만 가져온다. 나머지는 다음 클릭에서 가져온다.
+    const fresh = recent
+      .filter((i) => !existing.has(i.urlHash))
+      .slice(0, IMPORT_BATCH_SIZE);
 
     let added = 0;
+    let aiNote: string | undefined;
     if (fresh.length > 0) {
-      const categoryId = await getFallbackCategoryId(userId);
-      if (!categoryId) throw new Error("fallback category missing");
-      // 임시값: Claude 번역·요약·분류 단계가 titleKo === titleOriginal인 행을 채운다.
+      const fallbackId = await getFallbackCategoryId(userId);
+      if (!fallbackId) throw new Error("fallback category missing");
+      const categoryRows = await getCategoriesWithCount(userId);
+      const categoryIdByName = new Map(categoryRows.map((c) => [c.name, c.id]));
+
+      // Gemini로 번역·요약·분류. 실패하면 임시값(원문 제목, RSS 요약, '기타')으로 저장한다.
+      let analyses: (ArticleAnalysis | null)[] = fresh.map(() => null);
+      try {
+        const out = await analyzeArticles(
+          fresh.map((i) => ({
+            title: i.titleOriginal,
+            summary: i.summary,
+            source: i.source,
+          })),
+          categoryRows.map((c) => c.name),
+        );
+        analyses = out.results;
+        if (out.rateLimited) aiNote = RATE_LIMITED_NOTE;
+      } catch {
+        // API 키 누락 등
+      }
+      if (!aiNote && analyses.some((a) => !a)) aiNote = AI_FAILED_NOTE;
+
       added = await insertArticles(
         userId,
-        fresh.map((i) => ({
-          urlHash: i.urlHash,
-          url: i.url,
-          source: i.source,
-          author: i.author,
-          titleOriginal: i.titleOriginal,
-          titleKo: i.titleOriginal,
-          summaryKo: i.summary,
-          categoryId,
-          publishedAt: i.publishedAt,
-        })),
+        fresh.map((i, idx) => {
+          const a = analyses[idx];
+          return {
+            urlHash: i.urlHash,
+            url: i.url,
+            source: i.source,
+            author: i.author,
+            titleOriginal: i.titleOriginal,
+            titleKo: a?.titleKo ?? i.titleOriginal,
+            summaryKo: a?.summaryKo ?? i.summary,
+            categoryId: (a && categoryIdByName.get(a.category)) || fallbackId,
+            publishedAt: i.publishedAt,
+          };
+        }),
       );
     }
 
     if (added > 0) refresh();
-    return { ok: true, added, failedSources };
+    return { ok: true, added, failedSources, aiNote };
   } catch {
     return {
       ok: false,
@@ -128,6 +165,15 @@ export async function renameCategoryAction(
   if ("error" in v) return { ok: false, error: v.error };
   if (!Number.isInteger(id)) return FAILED;
   return run((userId) => renameCategory(userId, id, v.name));
+}
+
+/** 뉴스를 화면과 DB(Neon)에서 완전히 삭제한다. */
+export async function deleteArticleAction(id: number): Promise<MutationResult> {
+  if (!Number.isInteger(id)) return FAILED;
+  return run(async (userId) => {
+    const ok = await deleteArticle(userId, id);
+    return ok ? { ok: true } : { ok: false, error: "이미 삭제된 뉴스예요" };
+  });
 }
 
 export async function deleteCategoryAction(id: number): Promise<MutationResult> {

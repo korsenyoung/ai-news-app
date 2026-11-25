@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 프로젝트 개요
 
-해외 AI 뉴스를 RSS로 수집하고, Claude API가 한국어로 번역·요약·카테고리 분류하여 카드 형태로 보여주는 개인용 웹 앱. 마음에 드는 뉴스는 노션에 저장한다. 요구사항의 원본은 `PRD.md`이며, 기능을 구현하기 전에 반드시 참고한다.
+해외 AI 뉴스를 RSS로 수집하고, Gemini API(무료 티어)가 한국어로 번역·요약·카테고리 분류하여 카드 형태로 보여주는 개인용 웹 앱. 마음에 드는 뉴스는 노션에 저장한다. 요구사항의 원본은 `PRD.md`이며, 기능을 구현하기 전에 반드시 참고한다.
 
-**현재 상태**: Clerk 인증까지 구현되었다. `@clerk/nextjs`를 사용하며, `src/proxy.ts`(Next.js 16의 middleware 대체)에 `clerkMiddleware()`를 두고, `layout.tsx`에서 `ClerkProvider`를 `<Suspense>`로 감싸며(`cacheComponents` 대응), `page.tsx`는 `<Show>`로 비로그인 시 로그인/회원가입 모달 버튼(`mode="modal"`), 로그인 시 `UserButton`을 보여준다. 라우트 보호는 미들웨어가 아니라 각 페이지·Route Handler·Server Action에서 `auth()`/`auth.protect()`로 직접 처리한다. Drizzle 스키마(`src/db/schema.ts`: categories, articles)와 Neon 클라이언트(`src/db/index.ts`, neon-http — 트랜잭션 미지원이므로 필요 시 `db.batch` 사용), 초기 마이그레이션(`drizzle/`)까지 작성했고, Neon `ai-news` 프로젝트에 Neon MCP로 직접 적용했다(Drizzle 마이그레이션 이력 테이블에는 기록되지 않았으므로 `db:migrate` 대신 `db:push`를 사용). 샘플 데이터(`userId = 'user_sample_01'`)가 들어 있으며, `.env.local`에는 `DATABASE_URL`이 설정되어 있다. `/dashboard`(`src/app/dashboard/page.tsx`)는 `auth()`로 확인해 비로그인 시 `/`로 리다이렉트하고(로그인/회원가입 후와 로그인 상태의 `/` 접근은 `/dashboard`로 이동)(`/sign-in` 페이지는 없음) `src/db/queries.ts`로 categories·articles를 조회해 발행일 최신순 카드 목록(페이지당 9개, `?page=N`, `pagination.tsx`의 처음/이전/번호/다음/마지막 페이저)과 카테고리 필터 칩(`?category=id`)을 보여준다. 화면은 `src/app/dashboard/` 아래 layout(헤더)·error·skeleton·empty-state·article-card·category-chip(`useLinkStatus` 로딩 표시)으로 나뉘어 있다. 카테고리 CRUD와 기본 카테고리 시딩은 구현되어 있다(첫 접속 시 `seedDefaultCategories`, Server Action은 `src/app/dashboard/actions.ts`, 칩 바의 `category-add`·`category-menu`, 삭제 시 소속 뉴스는 '기타'로 이동하며 '기타'는 수정·삭제 불가). 헤더의 '뉴스 가져오기' 버튼(`import-button.tsx` → `importNews` Server Action)이 `src/lib/rss/`(sources·normalize-url·fetch-feeds, `rss-parser`)로 TechCrunch AI·The Verge AI 피드를 읽어 지난 24시간 기사 중 URL이 중복되지 않는 새 기사를 모두(건수 상한 없음) `articles`에 저장한다. 아직 Claude 연동 전이라 임시값(`titleKo = titleOriginal`, `summaryKo` = RSS 요약, 카테고리 '기타')으로 저장하며, Claude 단계는 `titleKo = titleOriginal`인 행을 채운다. TechCrunch(Cloudflare)는 브라우저형 User-Agent·Accept 헤더가 있어야 응답한다. 저장하기 버튼, Claude, 노션 연동은 구현되지 않았으며 PRD §12의 순서(Claude → UI → 노션 → 에러 처리)로 이어서 진행한다.
+**현재 상태**: Clerk 인증까지 구현되었다. `@clerk/nextjs`를 사용하며, `src/proxy.ts`(Next.js 16의 middleware 대체)에 `clerkMiddleware()`를 두고, `layout.tsx`에서 `ClerkProvider`를 `<Suspense>`로 감싸며(`cacheComponents` 대응), `page.tsx`는 `<Show>`로 비로그인 시 로그인/회원가입 모달 버튼(`mode="modal"`), 로그인 시 `UserButton`을 보여준다. 라우트 보호는 미들웨어가 아니라 각 페이지·Route Handler·Server Action에서 `auth()`/`auth.protect()`로 직접 처리한다. Drizzle 스키마(`src/db/schema.ts`: categories, articles)와 Neon 클라이언트(`src/db/index.ts`, neon-http — 트랜잭션 미지원이므로 필요 시 `db.batch` 사용), 초기 마이그레이션(`drizzle/`)까지 작성했고, Neon `ai-news` 프로젝트에 Neon MCP로 직접 적용했다(Drizzle 마이그레이션 이력 테이블에는 기록되지 않았으므로 `db:migrate` 대신 `db:push`를 사용). 샘플 데이터(`userId = 'user_sample_01'`)가 들어 있으며, `.env.local`에는 `DATABASE_URL`이 설정되어 있다. `/dashboard`(`src/app/dashboard/page.tsx`)는 `auth()`로 확인해 비로그인 시 `/`로 리다이렉트하고(로그인/회원가입 후와 로그인 상태의 `/` 접근은 `/dashboard`로 이동)(`/sign-in` 페이지는 없음) `src/db/queries.ts`로 categories·articles를 조회해 가져온 순서 최신순(묶음 안에서는 발행일 최신순) 카드 목록(페이지당 9개, `?page=N`, `pagination.tsx`의 처음/이전/번호/다음/마지막 페이저)과 카테고리 필터 칩(`?category=id`)을 보여준다. 화면은 `src/app/dashboard/` 아래 layout(헤더)·error·skeleton·empty-state·article-card·category-chip(`useLinkStatus` 로딩 표시)으로 나뉘어 있다. 카테고리 CRUD와 기본 카테고리 시딩은 구현되어 있다(첫 접속 시 `seedDefaultCategories`, Server Action은 `src/app/dashboard/actions.ts`, 칩 바의 `category-add`·`category-menu`, 삭제 시 소속 뉴스는 '기타'로 이동하며 '기타'는 수정·삭제 불가). 헤더의 '뉴스 가져오기' 버튼(`import-button.tsx` → `importNews` Server Action)이 `src/lib/rss/`(sources·normalize-url·fetch-feeds, `rss-parser`)로 TechCrunch AI·The Verge AI 피드를 읽어 지난 24시간 기사 중 URL이 중복되지 않는 새 기사를 최신순으로 클릭 1회당 9건(`PAGE_SIZE`)만 `articles`에 저장한다(남은 기사는 다음 클릭에서 가져오며, 한 번에 가져온 묶음이 한 페이지가 된다). 저장 전에 `src/lib/ai/gemini.ts`(`@google/genai`, 모델은 `GEMINI_MODEL` 환경변수, 기본 `gemini-3.5-flash-lite`)가 기사를 20건씩 청크로 한 번의 호출에 번역·요약·분류한다(JSON 스키마 응답). `GEMINI_API_KEY`가 없거나 호출이 실패·한도 초과(429)면 해당 기사는 임시값(`titleKo = titleOriginal`, `summaryKo` = RSS 요약, 카테고리 '기타')으로 저장하고 `aiNote`로 사용자에게 알린다(임시값 행은 재처리하지 않는다). TechCrunch(Cloudflare)는 브라우저형 User-Agent·Accept 헤더가 있어야 응답한다. 저장하기 버튼과 노션 연동은 구현되지 않았으며 PRD §12의 순서(UI → 노션 → 에러 처리)로 이어서 진행한다.
 
 ## UI 가이드
 
@@ -38,8 +38,8 @@ npm run db:studio    # Drizzle Studio
 
 ## 아키텍처 (PRD 기준 목표 설계)
 
-- **스택**: Next.js App Router + TypeScript, Clerk(인증), Neon Postgres + Drizzle ORM, Claude API(번역·요약·분류), 노션 MCP 서버(저장), RSS 파서 라이브러리.
-- **서버 전용 처리**: RSS 수집, Claude 호출, 노션 저장은 모두 서버(Route Handler / Server Action)에서 수행한다. API 키·토큰은 서버 환경변수로만 두고 클라이언트에 노출하지 않는다.
+- **스택**: Next.js App Router + TypeScript, Clerk(인증), Neon Postgres + Drizzle ORM, Gemini API 무료 티어(번역·요약·분류, `@google/genai`), 노션 MCP 서버(저장), RSS 파서 라이브러리.
+- **서버 전용 처리**: RSS 수집, Gemini 호출, 노션 저장은 모두 서버(Route Handler / Server Action)에서 수행한다. API 키·토큰은 서버 환경변수로만 두고 클라이언트에 노출하지 않는다.
 - **인증**: 모든 페이지와 API는 Clerk 인증 사용자만 접근 가능. 모든 데이터는 `userId`로 분리되며 쿼리에 항상 `userId` 조건을 건다.
 - **데이터 모델**
   - `categories`: id, userId, name, createdAt — unique(userId, name)
@@ -47,16 +47,16 @@ npm run db:studio    # Drizzle Studio
 - **뉴스 가져오기 파이프라인** (버튼 클릭 시에만 실행, 자동 수집 없음)
   1. 고정 소스 2곳(TechCrunch AI, The Verge AI) RSS를 읽어 최신순 정렬
   2. 원문 URL 정규화 해시(또는 RSS guid)로 기존 저장분 제외
-  3. 지난 24시간 기사 중 새 기사는 모두 저장 (건수 상한 없음 — PRD의 '최대 10건'에서 변경됨)
-  4. 여러 기사를 **한 번의 Claude 호출**로 처리하고 구조화된 JSON으로 응답받아 제목 번역·본문 요약·카테고리 분류
+  3. 지난 24시간 기사 중 새 기사를 최신순으로 클릭 1회당 9건(`PAGE_SIZE`)만 저장 — 남은 기사는 다음 클릭에서 가져온다. 한 번에 가져온 묶음이 한 페이지가 되고, 목록은 `savedAt` 최신순이라 가장 최근에 가져온 묶음이 1페이지다.
+  4. 여러 기사를 **한 번의 Gemini 호출**로 처리하고 구조화된 JSON으로 응답받아 제목 번역·본문 요약·카테고리 분류
   5. 사용자 카테고리 중 하나로 분류하되 맞는 것이 없으면 '기타'
 - **카테고리**: 기본값(모델/연구, 제품/서비스, 투자/비즈니스, 규제/윤리, 기타)은 첫 로그인 시 시딩. 사용자가 추가·수정·삭제 가능하며, 삭제 시 소속 뉴스는 '기타'로 이동한다. 카테고리 변경 시 기존 뉴스는 재분류하지 않는다.
 - **노션 저장**: 노션 MCP 서버를 서버에서 호출해 환경변수로 지정한 DB 1개에 행(제목, 요약, 카테고리, 원문 링크)을 추가한다. 이미 저장된 뉴스(`notionPageId` 존재)는 재저장하지 않는다.
-- **에러 처리**: RSS/Claude/노션 호출 실패 시 사용자에게 오류를 보여주되 앱은 계속 동작해야 한다. 가져오기 중에는 로딩 상태를 표시한다.
+- **에러 처리**: RSS/Gemini/노션 호출 실패 시(무료 티어 한도 초과 429 포함) 사용자에게 오류를 보여주되 앱은 계속 동작해야 한다. 가져오기 중에는 로딩 상태를 표시한다.
 
 ## 환경변수
 
-`CLERK_*`, `DATABASE_URL`, `ANTHROPIC_API_KEY`, 노션 토큰, 노션 대상 DB ID (서버 전용).
+`CLERK_*`, `DATABASE_URL`, `GEMINI_API_KEY`, 노션 토큰, 노션 대상 DB ID (서버 전용).
 
 ## 범위 제외 (구현하지 말 것)
 
@@ -65,5 +65,5 @@ npm run db:studio    # Drizzle Studio
 ## 규칙
 
 - UI 문구와 사용자 대상 메시지는 한국어로 작성한다.
-- Claude API 모델 ID 등 API 사용법은 `claude-api` 스킬을 참고한다.
+- Gemini API(모델 ID·사용법·무료 티어 한도)는 공식 문서(ai.google.dev)를 확인해 사용한다. 무료 티어는 분당·일일 요청 한도가 있으므로 호출 수를 최소화한다.
 - 구현 진행 상황이 바뀌면 이 문서의 "현재 상태"와 명령어 섹션을 함께 갱신한다.

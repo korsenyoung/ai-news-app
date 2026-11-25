@@ -8,9 +8,11 @@ function message(r: ImportResult) {
   if (!r.ok) return r.error;
   const base =
     r.added > 0 ? `${r.added}건을 새로 가져왔어요` : "새로운 뉴스가 없어요";
-  return r.failedSources.length > 0
-    ? `${base} (${r.failedSources.join(", ")}은(는) 가져오지 못했어요)`
-    : base;
+  const withSources =
+    r.failedSources.length > 0
+      ? `${base} (${r.failedSources.join(", ")}은(는) 가져오지 못했어요)`
+      : base;
+  return r.aiNote ? `${withSources}. ${r.aiNote}` : withSources;
 }
 
 export function ImportButton() {
@@ -38,7 +40,7 @@ export function ImportButton() {
     });
   }
 
-  const failed = result && (!result.ok || result.failedSources.length > 0);
+  const failed = result && (!result.ok || result.failedSources.length > 0 || !!result.aiNote);
 
   return (
     <>

@@ -150,9 +150,22 @@ export async function insertArticles(userId: string, rows: NewArticleInput[]) {
   return inserted.length;
 }
 
+/** 뉴스를 DB에서 완전히 삭제한다. 삭제된 행이 있으면 true */
+export async function deleteArticle(userId: string, id: number) {
+  const deleted = await db
+    .delete(articles)
+    .where(and(eq(articles.id, id), eq(articles.userId, userId)))
+    .returning({ id: articles.id });
+  return deleted.length > 0;
+}
+
 export const PAGE_SIZE = 9;
 
-/** 사용자의 뉴스를 발행일 최신순으로 조회 (선택적으로 카테고리 필터, 1부터 시작하는 페이지) */
+/**
+ * 사용자의 뉴스를 가져온 순서의 최신순으로 조회 (선택적으로 카테고리 필터, 1부터 시작하는 페이지).
+ * 한 번의 '뉴스 가져오기'로 저장된 기사는 savedAt이 같으므로 한 묶음으로 묶이고,
+ * 가장 최근에 가져온 묶음이 1페이지가 된다. 묶음 안에서는 발행일 최신순.
+ */
 export async function getArticles(
   userId: string,
   categoryId?: number,
@@ -178,7 +191,7 @@ export async function getArticles(
         categoryId ? eq(articles.categoryId, categoryId) : undefined,
       ),
     )
-    .orderBy(sql`${articles.publishedAt} desc nulls last`, desc(articles.savedAt))
+    .orderBy(desc(articles.savedAt), sql`${articles.publishedAt} desc nulls last`)
     .limit(PAGE_SIZE)
     .offset((page - 1) * PAGE_SIZE);
 }

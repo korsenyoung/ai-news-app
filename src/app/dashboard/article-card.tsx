@@ -1,4 +1,5 @@
 import type { getArticles } from "@/db/queries";
+import { ArticleActions } from "./article-actions";
 import { focusRing } from "./ui";
 
 const dateFormatter = new Intl.DateTimeFormat("ko-KR", {
@@ -41,7 +42,7 @@ export function ArticleCard({ article }: { article: ArticleItem }) {
         >
           {formatDate(date)}
         </time>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-1">
           {article.notionPageId && (
             <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
               ✓ 저장됨
@@ -52,10 +53,11 @@ export function ArticleCard({ article }: { article: ArticleItem }) {
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={`-mr-2 inline-flex min-h-10 items-center rounded px-2 text-sm text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 ${focusRing}`}
+            className={`inline-flex min-h-10 items-center rounded px-2 text-sm text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 ${focusRing}`}
           >
             원문보기 ↗
           </a>
+          <ArticleActions id={article.id} />
         </div>
       </div>
     </article>
