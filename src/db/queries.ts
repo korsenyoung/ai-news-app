@@ -159,6 +159,34 @@ export async function deleteArticle(userId: string, id: number) {
   return deleted.length > 0;
 }
 
+/** 노션 저장 대상 뉴스 한 건 (카테고리 이름 포함) */
+export async function getArticleForNotion(userId: string, id: number) {
+  const [row] = await db
+    .select({
+      titleKo: articles.titleKo,
+      summaryKo: articles.summaryKo,
+      url: articles.url,
+      publishedAt: articles.publishedAt,
+      notionPageId: articles.notionPageId,
+      categoryName: categories.name,
+    })
+    .from(articles)
+    .innerJoin(categories, eq(categories.id, articles.categoryId))
+    .where(and(eq(articles.id, id), eq(articles.userId, userId)));
+  return row;
+}
+
+export async function setNotionPageId(
+  userId: string,
+  id: number,
+  notionPageId: string | null,
+) {
+  await db
+    .update(articles)
+    .set({ notionPageId })
+    .where(and(eq(articles.id, id), eq(articles.userId, userId)));
+}
+
 export const PAGE_SIZE = 9;
 
 /**
