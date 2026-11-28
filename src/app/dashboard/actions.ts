@@ -8,13 +8,16 @@ import {
   deleteCategory,
   getCategoriesWithCount,
   getExistingUrlHashes,
+  getArticleForNotion,
   getFallbackCategoryId,
   insertArticles,
   PAGE_SIZE,
   renameCategory,
+  setNotionPageId,
   type MutationResult,
 } from "@/db/queries";
 import { analyzeArticles, type ArticleAnalysis } from "@/lib/ai/gemini";
+import { deleteNotionPage, saveArticleToNotion } from "@/lib/notion/save-article";
 import { fetchAllFeeds } from "@/lib/rss/fetch-feeds";
 
 const MAX_NAME = 30;
@@ -167,13 +170,66 @@ export async function renameCategoryAction(
   return run((userId) => renameCategory(userId, id, v.name));
 }
 
-/** 뉴스를 화면과 DB(Neon)에서 완전히 삭제한다. */
+const NOTION_DELETE_FAILED =
+  "노션에서 삭제하지 못했어요. 잠시 후 다시 시도해 주세요";
+
+/** 뉴스를 화면과 DB(Neon)에서 완전히 삭제한다. 노션에 저장된 뉴스는 노션에서도 삭제한다. */
 export async function deleteArticleAction(id: number): Promise<MutationResult> {
   if (!Number.isInteger(id)) return FAILED;
   return run(async (userId) => {
+    const article = await getArticleForNotion(userId, id);
+    if (!article) return { ok: false, error: "이미 삭제된 뉴스예요" };
+    if (article.notionPageId) {
+      try {
+        await deleteNotionPage(article.notionPageId);
+      } catch {
+        return { ok: false, error: NOTION_DELETE_FAILED };
+      }
+    }
     const ok = await deleteArticle(userId, id);
     return ok ? { ok: true } : { ok: false, error: "이미 삭제된 뉴스예요" };
   });
+}
+
+/** 노션에 저장된 뉴스를 노션에서 삭제하고 저장 상태를 해제한다. 뉴스 카드는 남는다. */
+export async function unsaveArticleAction(id: number): Promise<MutationResult> {
+  if (!Number.isInteger(id)) return FAILED;
+  return run(async (userId) => {
+    const article = await getArticleForNotion(userId, id);
+    if (!article) return { ok: false, error: "뉴스를 찾을 수 없어요" };
+    if (article.notionPageId) {
+      try {
+        await deleteNotionPage(article.notionPageId);
+      } catch {
+        return { ok: false, error: NOTION_DELETE_FAILED };
+      }
+      await setNotionPageId(userId, id, null);
+    }
+    return { ok: true };
+  });
+}
+
+/** 뉴스를 노션 데이터베이스에 저장하고 notionPageId를 기록한다. 이미 저장된 뉴스는 다시 저장하지 않는다. */
+export async function saveArticleToNotionAction(id: number): Promise<MutationResult> {
+  if (!Number.isInteger(id)) return FAILED;
+  const userId = await requireUserId();
+  if (!userId) return UNAUTHORIZED;
+  try {
+    const article = await getArticleForNotion(userId, id);
+    if (!article) return { ok: false, error: "뉴스를 찾을 수 없어요" };
+    if (article.notionPageId) return { ok: true };
+    let pageId: string;
+    try {
+      pageId = await saveArticleToNotion(article);
+    } catch {
+      return { ok: false, error: "노션에 저장하지 못했어요. 잠시 후 다시 시도해 주세요" };
+    }
+    await setNotionPageId(userId, id, pageId);
+    refresh();
+    return { ok: true };
+  } catch {
+    return FAILED;
+  }
 }
 
 export async function deleteCategoryAction(id: number): Promise<MutationResult> {

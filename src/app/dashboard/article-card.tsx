@@ -43,11 +43,6 @@ export function ArticleCard({ article }: { article: ArticleItem }) {
           {formatDate(date)}
         </time>
         <div className="flex flex-wrap items-center gap-x-1">
-          {article.notionPageId && (
-            <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
-              ✓ 저장됨
-            </span>
-          )}
           {/* 터치하기 쉽도록 모바일에서 높이 40px 확보 */}
           <a
             href={article.url}
@@ -57,7 +52,7 @@ export function ArticleCard({ article }: { article: ArticleItem }) {
           >
             원문보기 ↗
           </a>
-          <ArticleActions id={article.id} />
+          <ArticleActions id={article.id} saved={!!article.notionPageId} />
         </div>
       </div>
     </article>
