@@ -5,6 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import {
   FALLBACK_CATEGORY,
   PAGE_SIZE,
+  getArticleCount,
   getArticles,
   getCategoriesWithCount,
   seedDefaultCategories,
@@ -13,8 +14,9 @@ import { ArticleCard } from "./article-card";
 import { AddCategory } from "./category-add";
 import { CategoryChip } from "./category-chip";
 import { CategoryMenu } from "./category-menu";
-import { EmptyAll, EmptyCategory } from "./empty-state";
+import { EmptyAll, EmptyCategory, EmptySearch } from "./empty-state";
 import { Pagination } from "./pagination";
+import { SearchForm } from "./search-form";
 import { DashboardSkeleton } from "./skeleton";
 
 export const metadata: Metadata = { title: "대시보드 · AI NEWS" };
@@ -36,7 +38,8 @@ async function DashboardContent({
   const { userId } = await auth();
   if (!userId) redirect("/");
 
-  const { category, page } = await searchParams;
+  const { category, page, q } = await searchParams;
+  const query = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 100) ?? "";
   const requestedId = Number(Array.isArray(category) ? category[0] : category);
   const hasRequestedId = Number.isInteger(requestedId) && requestedId > 0;
   const rawPage = Number(Array.isArray(page) ? page[0] : page);
@@ -45,7 +48,12 @@ async function DashboardContent({
   // 두 쿼리는 서로 의존하지 않으므로 병렬로 조회한다.
   const [initialCategories, firstTry] = await Promise.all([
     getCategoriesWithCount(userId),
-    getArticles(userId, hasRequestedId ? requestedId : undefined, requestedPage),
+    getArticles(
+      userId,
+      hasRequestedId ? requestedId : undefined,
+      requestedPage,
+      query,
+    ),
   ]);
 
   // 첫 로그인: 기본 카테고리를 시딩한다 (멱등).
@@ -59,18 +67,24 @@ async function DashboardContent({
   const total = categoryList.reduce((sum, c) => sum + c.count, 0);
 
   // 존재하지 않는 카테고리 id는 "전체"로, 범위를 벗어난 페이지는 마지막 페이지로 취급한다.
-  const itemCount = selected ? selected.count : total;
+  // 검색 중에는 검색 결과 개수로 페이지 수를 계산한다.
+  const itemCount = query
+    ? await getArticleCount(userId, selected?.id, query)
+    : selected
+      ? selected.count
+      : total;
   const totalPages = Math.max(1, Math.ceil(itemCount / PAGE_SIZE));
   const currentPage = Math.min(requestedPage, totalPages);
   const needsRefetch =
     (hasRequestedId && !selected) || currentPage !== requestedPage;
   const articleList = needsRefetch
-    ? await getArticles(userId, selected?.id, currentPage)
+    ? await getArticles(userId, selected?.id, currentPage, query)
     : firstTry;
 
   const pageHref = (p: number) => {
     const params = new URLSearchParams();
     if (selected) params.set("category", String(selected.id));
+    if (query) params.set("q", query);
     if (p > 1) params.set("page", String(p));
     const qs = params.toString();
     return qs ? `/dashboard?${qs}` : "/dashboard";
@@ -97,6 +111,7 @@ async function DashboardContent({
                 active={selected?.id === c.id}
                 label={c.name}
                 count={c.count}
+                color={c.name}
               />
               {c.name !== FALLBACK_CATEGORY && (
                 <CategoryMenu
@@ -116,8 +131,12 @@ async function DashboardContent({
         />
       </div>
 
+      <SearchForm key={query} query={query} categoryId={selected?.id} />
+
       {articleList.length === 0 ? (
-        selected ? (
+        query ? (
+          <EmptySearch query={query} categoryId={selected?.id} />
+        ) : selected ? (
           <EmptyCategory />
         ) : (
           <EmptyAll />

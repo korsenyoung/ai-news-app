@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db } from "./index";
 import { articles, categories, type NewArticle } from "./schema";
 
@@ -189,6 +189,39 @@ export async function setNotionPageId(
 
 export const PAGE_SIZE = 9;
 
+/** 제목(한국어·원문)·요약·출처·작성자에서 키워드를 찾는 조건 (LIKE 와일드카드는 이스케이프) */
+function searchCondition(query?: string) {
+  const q = query?.trim();
+  if (!q) return undefined;
+  const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  return or(
+    ilike(articles.titleKo, pattern),
+    ilike(articles.titleOriginal, pattern),
+    ilike(articles.summaryKo, pattern),
+    ilike(articles.source, pattern),
+    ilike(articles.author, pattern),
+  );
+}
+
+/** 검색 조건에 맞는 뉴스 개수 (페이지 수 계산용) */
+export async function getArticleCount(
+  userId: string,
+  categoryId?: number,
+  query?: string,
+) {
+  const [row] = await db
+    .select({ n: count() })
+    .from(articles)
+    .where(
+      and(
+        eq(articles.userId, userId),
+        categoryId ? eq(articles.categoryId, categoryId) : undefined,
+        searchCondition(query),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
 /**
  * 사용자의 뉴스를 가져온 순서의 최신순으로 조회 (선택적으로 카테고리 필터, 1부터 시작하는 페이지).
  * 한 번의 '뉴스 가져오기'로 저장된 기사는 savedAt이 같으므로 한 묶음으로 묶이고,
@@ -198,6 +231,7 @@ export async function getArticles(
   userId: string,
   categoryId?: number,
   page = 1,
+  query?: string,
 ) {
   return db
     .select({
@@ -217,6 +251,7 @@ export async function getArticles(
       and(
         eq(articles.userId, userId),
         categoryId ? eq(articles.categoryId, categoryId) : undefined,
+        searchCondition(query),
       ),
     )
     .orderBy(desc(articles.savedAt), sql`${articles.publishedAt} desc nulls last`)

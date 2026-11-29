@@ -1,6 +1,6 @@
 import type { getArticles } from "@/db/queries";
 import { ArticleActions } from "./article-actions";
-import { focusRing } from "./ui";
+import { categoryColor, focusRing } from "./ui";
 
 const dateFormatter = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -18,10 +18,11 @@ export type ArticleItem = Awaited<ReturnType<typeof getArticles>>[number];
 
 export function ArticleCard({ article }: { article: ArticleItem }) {
   const date = article.publishedAt ?? article.savedAt;
+  const color = categoryColor(article.categoryName);
   return (
     <article className="flex h-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
       <div className="flex items-center justify-between gap-3">
-        <span className="w-fit shrink-0 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+        <span className={`w-fit shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${color.badge}`}>
           {article.categoryName}
         </span>
         <span className="truncate text-xs text-slate-500 dark:text-slate-400">

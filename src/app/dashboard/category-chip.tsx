@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { useEffect, useRef } from "react";
-import { focusRing } from "./ui";
+import { categoryColor, focusRing } from "./ui";
 
 function Spinner() {
   return (
@@ -45,12 +45,16 @@ export function CategoryChip({
   active,
   label,
   count,
+  color,
 }: {
   href: string;
   active: boolean;
   label: string;
   count: number;
+  /** 카테고리 이름 (없으면 '전체' 칩) */
+  color?: string;
 }) {
+  const palette = color ? categoryColor(color) : undefined;
   const ref = useRef<HTMLAnchorElement>(null);
 
   // 가로 스크롤 중 선택된 칩이 화면 밖에 있으면 보이는 위치로 맞춘다.
@@ -67,10 +71,16 @@ export function CategoryChip({
       aria-current={active ? "page" : undefined}
       className={`inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm transition-colors sm:h-9 sm:px-3.5 ${focusRing} ${
         active
-          ? "border-sky-300 bg-sky-100 font-bold text-sky-900 dark:border-sky-700 dark:bg-sky-900/50 dark:text-sky-200"
-          : "border-slate-200 bg-white font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          ? `font-bold ${palette?.active ?? "border-sky-300 bg-sky-100 text-sky-900 dark:border-sky-700 dark:bg-sky-900/50 dark:text-sky-200"}`
+          : `font-semibold ${palette?.chip ?? "border-slate-200 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"}`
       }`}
     >
+      {palette && (
+        <span
+          aria-hidden
+          className={`mr-1.5 size-2 shrink-0 rounded-full ${palette.dot}`}
+        />
+      )}
       {label}
       <Count count={count} />
     </Link>
