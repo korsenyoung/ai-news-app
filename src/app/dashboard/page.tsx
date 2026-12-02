@@ -92,6 +92,13 @@ async function DashboardContent({
 
   return (
     <>
+      <p
+        aria-label={`수집된 뉴스 총 ${total}개`}
+        className="mb-3 w-fit rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+      >
+        총 {total.toLocaleString("ko-KR")}개의 뉴스
+      </p>
+
       <div className="relative mb-6">
         <nav
           role="group"
