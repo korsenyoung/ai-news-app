@@ -54,7 +54,7 @@
 - `sticky top-0 z-10 border-b bg-white/80 backdrop-blur dark:bg-slate-900/80`.
 - 좌측 앱 이름 `text-lg font-bold tracking-tight`, 우측 **뉴스 가져오기** 버튼 + Clerk `UserButton`.
 - 버튼: `rounded-lg bg-pink-200 px-4 py-2 text-sm font-medium text-pink-900 shadow-sm hover:bg-pink-300 disabled:opacity-60` (파스텔 핑크).
-  - 진행 중: `disabled`, 스피너(`animate-spin`) + "가져오는 중…", 카드 영역은 스켈레톤.
+  - 진행 중: `disabled`, 스피너(`animate-spin`) + "가져오는 중…". 헤더 "AI NEWS" 오른쪽 3cm에 스피너 + "뉴스를 불러오는 중…"(좁은 화면은 간격을 줄이고 스피너만), 카드 목록은 그대로 둔다.
   - 완료: 배너로 "N건을 새로 가져왔어요" (없으면 "새로운 뉴스가 없어요").
 
 ### 4.2 카테고리 바 (뉴스 카드 목록 바로 위)
