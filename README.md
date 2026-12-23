@@ -95,3 +95,8 @@ drizzle/           # 마이그레이션
 - [`PRD.md`](./PRD.md): 요구사항
 - [`ui.md`](./ui.md): UI 가이드
 - [`CLAUDE.md`](./CLAUDE.md): 개발 가이드와 구현 현황
+
+## 사용한 플러그인
+
+- Frontend Design: UI 디자인 품질 향상
+- commit-commands: 깃 워크플로 자동화
