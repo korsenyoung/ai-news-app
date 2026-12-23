@@ -20,40 +20,56 @@ export function ArticleCard({ article }: { article: ArticleItem }) {
   const date = article.publishedAt ?? article.savedAt;
   const color = categoryColor(article.categoryName);
   return (
-    <article className="relative flex h-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+    // isolate: 카드 안의 z-10 요소가 고정 헤더 위로 올라오지 않게 한다.
+    <article className="group/card relative isolate flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 pl-6 font-card transition duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg hover:shadow-slate-900/5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:shadow-black/40">
+      {/* 카테고리 색 막대: hover·포커스 때 아래로 길어진다 */}
+      <span
+        aria-hidden
+        className={`absolute left-0 top-5 h-6 w-1 rounded-r-full transition-[height] duration-300 ease-out group-focus-within/card:h-[calc(100%-2.5rem)] group-hover/card:h-[calc(100%-2.5rem)] motion-reduce:transition-none ${color.dot}`}
+      />
       <DeleteArticleButton id={article.id} />
-      <div className="flex items-center justify-between gap-3 pr-8">
-        <span className={`w-fit shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${color.badge}`}>
+
+      <div className="flex min-h-6 items-center gap-2.5 pr-8 text-xs">
+        <span className={`shrink-0 rounded-md px-2 py-1 font-semibold ${color.badge}`}>
           {article.categoryName}
         </span>
-        <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+        <span className="truncate font-medium text-slate-700 dark:text-slate-300">
           {article.source}
         </span>
-      </div>
-      <h2 className="line-clamp-2 break-words text-base font-semibold leading-snug">
-        {article.titleKo}
-      </h2>
-      <p className="line-clamp-3 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-        {article.summaryKo}
-      </p>
-      {/* 좁은 화면에서는 줄바꿈되어 요소가 겹치지 않는다 */}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 border-t border-slate-200 pt-1 dark:border-slate-800">
         <time
           dateTime={date.toISOString()}
-          className="text-xs text-slate-500 dark:text-slate-400"
+          className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400"
         >
           {formatDate(date)}
         </time>
-        <div className="flex flex-wrap items-center gap-x-1">
-          {/* 터치하기 쉽도록 모바일에서 높이 40px 확보 */}
-          <a
-            href={article.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`inline-flex min-h-10 items-center rounded px-2 text-sm text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 ${focusRing}`}
-          >
-            원문보기 ↗
-          </a>
+      </div>
+
+      <h2 className="mt-3.5 line-clamp-3 text-lg font-semibold leading-[1.45] tracking-[-0.01em] text-slate-900 [overflow-wrap:anywhere] [word-break:keep-all] dark:text-slate-50">
+        <a
+          href={article.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`rounded hover:text-indigo-700 hover:underline hover:underline-offset-4 dark:hover:text-indigo-300 ${focusRing}`}
+        >
+          {article.titleKo}
+        </a>
+      </h2>
+      <p className="mb-4 mt-2.5 line-clamp-3 text-sm leading-7 text-slate-600 [overflow-wrap:anywhere] [word-break:keep-all] dark:text-slate-300">
+        {article.summaryKo}
+      </p>
+
+      {/* 좁은 화면에서는 줄바꿈되어 요소가 겹치지 않는다 */}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 border-t border-slate-100 pt-2 dark:border-slate-800">
+        {/* 터치하기 쉽도록 높이 40px 확보 */}
+        <a
+          href={article.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`-ml-2 inline-flex min-h-10 items-center rounded px-2 text-sm font-medium text-slate-600 hover:text-indigo-700 dark:text-slate-300 dark:hover:text-indigo-300 ${focusRing}`}
+        >
+          원문보기 ↗
+        </a>
+        <div className="-mr-2 flex flex-wrap items-center justify-end gap-x-1">
           <ArticleActions id={article.id} saved={!!article.notionPageId} />
         </div>
       </div>

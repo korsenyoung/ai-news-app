@@ -136,7 +136,7 @@ export function DeleteArticleButton({ id }: { id: number }) {
   }
 
   return (
-    <div className="absolute right-2 top-2 flex flex-col items-end">
+    <div className="absolute right-3 top-4 z-10 flex flex-col items-end">
       <span className="group relative inline-flex">
         <button
           type="button"

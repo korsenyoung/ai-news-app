@@ -7,7 +7,7 @@
 ## 1. 디자인 원칙
 
 - **여백 넉넉, 장식 최소**: 얇은 테두리와 옅은 그림자만 쓰고, 포인트 색은 인디고 하나로 제한한다.
-- **읽기 우선**: 제목은 2줄, 요약은 3줄까지만 보여주고 행간을 충분히 둔다.
+- **읽기 우선**: 제목과 요약은 3줄까지만 보여주고 행간을 충분히 둔다.
 - **한국어 UI**: 모든 문구는 한국어, 시스템 한글 폰트 기반 sans-serif.
 - **반응형**: 모바일 1열 → 태블릿 2열 → 데스크톱 3열.
 - **다크 모드**: `prefers-color-scheme`을 따르며 색 토큰마다 `dark:` 변형을 둔다.
@@ -25,8 +25,8 @@
 | 오류 | `text-red-600 dark:text-red-400` |
 | 성공(저장 완료) | `text-emerald-600 dark:text-emerald-400` |
 
-- 모서리: 카드 `rounded-2xl`, 버튼 `rounded-lg`, 칩 `rounded-full`.
-- 제목 `text-base font-semibold leading-snug`, 요약 `text-sm leading-relaxed`, 메타 `text-xs`.
+- 모서리: 카드 `rounded-xl`, 버튼 `rounded-lg`, 칩 `rounded-full`.
+- 카드 타이포는 §4.3, 메타는 `text-xs`.
 - 모든 상호작용 요소에 `focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2`.
 
 ## 3. 페이지 구조 (메인 대시보드 `/`)
@@ -73,23 +73,26 @@
 
 ### 4.3 뉴스 카드
 
-`<article>` 요소. 표시 항목: 카테고리 배지, 출처, 한국어 제목, 한국어 요약, 발행일, 원문보기 링크, 저장하기 버튼.
+`<article>` 요소. 주 사용자(개발자·기술 종사자)가 빠르게 훑어 읽는 것을 기준으로 위에서부터 출처 정보 → 제목 → 요약 → 동작 순으로 둔다.
 
 ```
 ┌───────────────────────────────┐
-│ [카테고리 배지]        TechCrunch │
-│ 한국어 제목 (최대 2줄)             │
+│▌[카테고리] TechCrunch 2026.11.20 [×]│
+│▌한국어 제목 (최대 3줄)             │
 │ 한국어 요약 (최대 3줄) …           │
 │ ───────────────────────────── │
-│ 2026.11.20   [원문보기 ↗] [저장하기] │
+│ 원문보기 ↗               [뉴스저장] │
 └───────────────────────────────┘
 ```
 
-- 컨테이너: `flex h-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900`.
-- 배지: `w-fit rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300`.
-- 제목 `line-clamp-2`, 요약 `line-clamp-3 text-slate-600 dark:text-slate-400`, 출처 `text-xs text-slate-500`.
-- 하단 줄: `mt-auto flex items-center justify-between border-t pt-3`, 발행일 형식 `YYYY.MM.DD`.
-- 원문보기: `<a target="_blank" rel="noopener noreferrer">`, `text-sm text-slate-600 hover:text-indigo-600`.
+- 글꼴: 카드에만 IBM Plex Sans KR(`font-card`), 제목·요약은 `[word-break:keep-all]`.
+- 컨테이너: `rounded-xl border p-5 pl-6`, 배경·테두리 색은 §2.
+- 왼쪽 가장자리에 카테고리 색 막대(`categoryColor().dot`). hover·포커스 때 아래로 길어진다.
+- hover: 카드가 2px 올라가고 테두리·그림자가 진해지며 제목에 올리면 제목이 인디고·밑줄이 된다. `motion-reduce`에서는 움직이지 않는다.
+- 원문 링크(새 탭)는 제목과 원문보기뿐이다. 요약은 드래그해 복사할 수 있어야 하므로 카드 전체를 링크로 덮지 않는다.
+- 카테고리 배지 `rounded-md text-xs font-semibold`, 출처 `font-medium text-slate-700`, 발행일 `YYYY.MM.DD` `text-slate-500`.
+- 제목 `text-lg font-semibold line-clamp-3`, 요약 `text-sm leading-7 line-clamp-3 text-slate-600 dark:text-slate-300`.
+- 원문보기: `<a target="_blank" rel="noopener noreferrer">`.
 - 저장하기 버튼(노션): 기본 `rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100`.
   - 저장 중: 스피너 + 비활성.
   - 저장 완료(`notionPageId` 존재): "✓ 저장됨" `text-emerald-600`, 비활성.
