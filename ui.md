@@ -112,6 +112,12 @@
 | 오류 | 상단 배너 `rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300`, 닫기 버튼 포함. 나머지 화면은 계속 사용 가능 |
 | 안내 | 같은 배너, 색만 indigo 계열 |
 
+### 4.6 푸터
+
+- 모든 화면 아래쪽에 공통으로 둔다(`src/app/footer.tsx`, 루트 레이아웃).
+- `mt-auto border-t`, 배경·테두리는 §2의 헤더 색, 가운데 정렬 `text-xs` 보조 텍스트.
+- 문구: "Copyright 2026 AI 뉴스 수집기. Powered by Claude."
+
 ## 5. 접근성
 
 - 칩 그룹 `role="group"` + `aria-label="카테고리"`, 선택은 `aria-pressed`.

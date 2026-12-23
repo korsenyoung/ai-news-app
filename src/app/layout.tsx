@@ -7,6 +7,7 @@ import {
 } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Suspense } from "react";
+import { Footer } from "./footer";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense>
           <ClerkProvider>{children}</ClerkProvider>
         </Suspense>
+        <Footer />
       </body>
     </html>
   );
